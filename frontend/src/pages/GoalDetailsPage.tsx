@@ -11,6 +11,7 @@ import { DeleteGoalDialog } from "@/features/goals/DeleteGoalDialog";
 import { GoalPriorityBadge, GoalStatusBadge } from "@/features/goals/GoalBadges";
 import { EditGoalForm } from "@/features/goals/GoalForm";
 import { MilestoneList } from "@/features/goals/MilestoneList";
+import { TaskSection } from "@/features/tasks/TaskSection";
 import { useDeleteGoalMutation, useGoalQuery, useUpdateGoalMutation } from "@/hooks/useGoals";
 import { getApiErrorMessage } from "@/services/api";
 import type { GoalCreateRequest } from "@/types/goal";
@@ -169,6 +170,8 @@ export function GoalDetailsPage() {
             />
 
             <MilestoneList goal={goal} />
+
+            <TaskSection goal={goal} />
           </>
         )}
       </div>

@@ -42,6 +42,23 @@ vi.mock("@/services/milestoneService", () => ({
   },
 }));
 
+vi.mock("@/services/taskService", () => ({
+  taskService: {
+    getTasksByGoal: vi.fn().mockResolvedValue({
+      items: [],
+      total: 0,
+      progress: { total_count: 0, active_count: 0, completed_count: 0, progress_percentage: 0 },
+      milestone_progress: [],
+    }),
+    createTask: vi.fn(),
+    getTaskById: vi.fn(),
+    updateTask: vi.fn(),
+    deleteTask: vi.fn(),
+    addDependency: vi.fn(),
+    removeDependency: vi.fn(),
+  },
+}));
+
 const mockUser: User = {
   id: "11111111-1111-1111-1111-111111111111",
   email: "alex@planova.dev",

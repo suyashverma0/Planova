@@ -38,6 +38,23 @@ vi.mock("@/services/milestoneService", () => ({
   },
 }));
 
+vi.mock("@/services/taskService", () => ({
+  taskService: {
+    getTasksByGoal: vi.fn().mockResolvedValue({
+      items: [],
+      total: 0,
+      progress: { total_count: 0, active_count: 0, completed_count: 0, progress_percentage: 0 },
+      milestone_progress: [],
+    }),
+    createTask: vi.fn(),
+    getTaskById: vi.fn(),
+    updateTask: vi.fn(),
+    deleteTask: vi.fn(),
+    addDependency: vi.fn(),
+    removeDependency: vi.fn(),
+  },
+}));
+
 const mockUser: User = {
   id: "11111111-1111-1111-1111-111111111111",
   email: "alex@planova.dev",
@@ -153,7 +170,7 @@ describe("Phase 7 Milestone Management", () => {
     await user.type(within(dialog).getByLabelText(/milestone title/i), "Calculus Foundations");
     await user.click(within(dialog).getByRole("button", { name: /add milestone/i }));
 
-    expect(await screen.findByText("Calculus Foundations")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Calculus Foundations" })).toBeInTheDocument();
   });
 
   it("updates milestone status, edits title, updates progress, and deletes milestone", async () => {
@@ -191,7 +208,7 @@ describe("Phase 7 Milestone Management", () => {
     });
 
     renderGoalDetails();
-    expect(await screen.findByText("Calculus Foundations")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Calculus Foundations" })).toBeInTheDocument();
 
     // Update status to completed -> progress becomes 100%
     await user.selectOptions(
@@ -207,7 +224,7 @@ describe("Phase 7 Milestone Management", () => {
     await user.type(titleInput, "Calculus & Vectors");
     await user.click(screen.getByRole("button", { name: /save milestone/i }));
 
-    expect(await screen.findByText("Calculus & Vectors")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Calculus & Vectors" })).toBeInTheDocument();
 
     // Delete milestone
     await user.click(screen.getByLabelText(/delete calculus & vectors/i));
