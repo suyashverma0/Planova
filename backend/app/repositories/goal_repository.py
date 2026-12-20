@@ -2,7 +2,7 @@ import uuid
 from typing import Any
 
 from sqlalchemy import or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.models.goal import Goal
 from app.schemas.goal import GoalCreateRequest
@@ -37,7 +37,9 @@ class GoalRepository:
         status: str | None = None,
         search: str | None = None,
     ) -> list[Goal]:
-        stmt = select(Goal).where(Goal.user_id == user_id)
+        # Goal.progress_percentage reads Goal.milestones for every goal. Load them with one
+        # extra IN-query instead of one lazy SELECT per goal (N+1).
+        stmt = select(Goal).options(selectinload(Goal.milestones)).where(Goal.user_id == user_id)
         if status:
             stmt = stmt.where(Goal.status == status)
         if search and search.strip():

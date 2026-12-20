@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import auth, goals, health, milestones, users
+from app.api.routes import auth, goals, health, milestones, tasks, users
 from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
 
@@ -32,6 +32,7 @@ def create_app() -> FastAPI:
     app.include_router(users.router, prefix=settings.API_V1_PREFIX)
     app.include_router(goals.router, prefix=settings.API_V1_PREFIX)
     app.include_router(milestones.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(tasks.router, prefix=settings.API_V1_PREFIX)
 
     return app
 

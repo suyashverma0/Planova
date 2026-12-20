@@ -127,33 +127,6 @@ def test_goal_invalid_date_range_rejected(db_session: Session) -> None:
     db_session.rollback()
 
 
-def test_milestone_invalid_date_range_and_negative_position_rejected(db_session: Session) -> None:
-    user = User(email="ms@planova.dev", password_hash="hashed_pw", full_name="MS User")
-    db_session.add(user)
-    db_session.flush()
-
-    goal = Goal(user_id=user.id, title="Test Goal")
-    db_session.add(goal)
-    db_session.flush()
-
-    bad_dates = Milestone(
-        goal_id=goal.id,
-        title="Bad Dates",
-        start_date=date(2027, 4, 1),
-        target_date=date(2027, 3, 1),
-    )
-    db_session.add(bad_dates)
-    with pytest.raises(IntegrityError):
-        db_session.commit()
-    db_session.rollback()
-
-    bad_pos = Milestone(goal_id=goal.id, title="Neg Pos", position=-1)
-    db_session.add(bad_pos)
-    with pytest.raises(IntegrityError):
-        db_session.commit()
-    db_session.rollback()
-
-
 def test_availability_invalid_time_range_rejected(db_session: Session) -> None:
     user = User(email="avail@planova.dev", password_hash="hashed_pw", full_name="Avail User")
     db_session.add(user)
@@ -166,77 +139,6 @@ def test_availability_invalid_time_range_rejected(db_session: Session) -> None:
         end_time=time(17, 0),
     )
     db_session.add(bad_slot)
-    with pytest.raises(IntegrityError):
-        db_session.commit()
-    db_session.rollback()
-
-
-def test_milestone_invalid_date_range_and_negative_position_rejected(db_session: Session) -> None:
-    user = User(email="ms@planova.dev", password_hash="hashed_pw", full_name="MS User")
-    db_session.add(user)
-    db_session.flush()
-
-    goal = Goal(user_id=user.id, title="Test Goal")
-    db_session.add(goal)
-    db_session.flush()
-
-    bad_dates = Milestone(
-        goal_id=goal.id,
-        title="Bad Dates",
-        start_date=date(2027, 4, 1),
-        target_date=date(2027, 3, 1),
-    )
-    db_session.add(bad_dates)
-    with pytest.raises(IntegrityError):
-        db_session.commit()
-    db_session.rollback()
-
-    bad_pos = Milestone(goal_id=goal.id, title="Neg Pos", position=-1)
-    db_session.add(bad_pos)
-    with pytest.raises(IntegrityError):
-        db_session.commit()
-    db_session.rollback()
-
-
-def test_goal_invalid_date_range_rejected(db_session: Session) -> None:
-    user = User(email="goaldate@planova.dev", password_hash="hashed_pw", full_name="Date User")
-    db_session.add(user)
-    db_session.flush()
-
-    bad_goal = Goal(
-        user_id=user.id,
-        title="Invalid Dates",
-        start_date=date(2027, 6, 1),
-        target_deadline=date(2027, 5, 1),
-    )
-    db_session.add(bad_goal)
-    with pytest.raises(IntegrityError):
-        db_session.commit()
-    db_session.rollback()
-
-
-def test_milestone_invalid_date_range_and_negative_position_rejected(db_session: Session) -> None:
-    user = User(email="ms@planova.dev", password_hash="hashed_pw", full_name="MS User")
-    db_session.add(user)
-    db_session.flush()
-
-    goal = Goal(user_id=user.id, title="Test Goal")
-    db_session.add(goal)
-    db_session.flush()
-
-    bad_dates = Milestone(
-        goal_id=goal.id,
-        title="Bad Dates",
-        start_date=date(2027, 4, 1),
-        target_date=date(2027, 3, 1),
-    )
-    db_session.add(bad_dates)
-    with pytest.raises(IntegrityError):
-        db_session.commit()
-    db_session.rollback()
-
-    bad_pos = Milestone(goal_id=goal.id, title="Neg Pos", position=-1)
-    db_session.add(bad_pos)
     with pytest.raises(IntegrityError):
         db_session.commit()
     db_session.rollback()

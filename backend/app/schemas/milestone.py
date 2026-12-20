@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 from enum import Enum
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 
 class MilestoneStatus(str, Enum):
@@ -54,6 +54,14 @@ class MilestoneUpdateRequest(BaseModel):
     status: MilestoneStatus | None = None
     start_date: date | None = None
     target_date: date | None = None
+
+    @field_validator("title", "position", "status", mode="before")
+    @classmethod
+    def reject_explicit_null(cls, value: object, info: ValidationInfo) -> object:
+        """Omitting a field leaves it unchanged; sending null for a NOT NULL column is invalid."""
+        if value is None:
+            raise ValueError(f"{info.field_name} cannot be null")
+        return value
 
     @field_validator("title")
     @classmethod

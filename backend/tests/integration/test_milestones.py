@@ -1,5 +1,6 @@
 import uuid
 
+import pytest
 from fastapi.testclient import TestClient
 
 
@@ -206,3 +207,76 @@ def test_nonexistent_milestone_and_parent_goal_cascade_delete(client: TestClient
 
     assert client.delete(f"/api/v1/goals/{goal['id']}", headers=headers).status_code == 204
     assert client.get(f"/api/v1/milestones/{ms['id']}", headers=headers).status_code == 404
+
+
+# --- PATCH null-handling (Fix 2) -------------------------------------------------
+
+
+@pytest.mark.parametrize("field", ["title", "position", "status"])
+def test_patch_milestone_rejects_explicit_null_for_non_nullable_fields(client: TestClient, field: str) -> None:
+    headers = _auth_headers(client, f"ms_null_{field}@planova.dev")
+    goal = _create_goal(client, headers)
+    created = _create_milestone(client, headers, goal["id"])
+
+    res = client.patch(f"/api/v1/milestones/{created['id']}", json={field: None}, headers=headers)
+
+    assert res.status_code == 422
+    assert field in res.json()["detail"][0]["loc"]
+    # The milestone must be left completely untouched
+    after = client.get(f"/api/v1/milestones/{created['id']}", headers=headers).json()
+    assert after[field] == created[field]
+
+
+def test_patch_milestone_rejects_null_atomically_when_mixed_with_valid_fields(client: TestClient) -> None:
+    headers = _auth_headers(client, "ms_null_mixed@planova.dev")
+    goal = _create_goal(client, headers)
+    created = _create_milestone(client, headers, goal["id"])
+
+    res = client.patch(
+        f"/api/v1/milestones/{created['id']}",
+        json={"title": "Should Not Apply", "status": None},
+        headers=headers,
+    )
+
+    assert res.status_code == 422
+    after = client.get(f"/api/v1/milestones/{created['id']}", headers=headers).json()
+    assert after["title"] == created["title"]
+    assert after["status"] == created["status"]
+
+
+def test_patch_milestone_omitted_fields_are_preserved(client: TestClient) -> None:
+    headers = _auth_headers(client, "ms_omitted@planova.dev")
+    goal = _create_goal(client, headers)
+    created = _create_milestone(client, headers, goal["id"], position=2)
+
+    res = client.patch(f"/api/v1/milestones/{created['id']}", json={"title": "Only Title Changed"}, headers=headers)
+    assert res.status_code == 200
+    body = res.json()
+    assert body["title"] == "Only Title Changed"
+    for field in ("description", "position", "status", "start_date", "target_date", "completed_at"):
+        assert body[field] == created[field]
+
+    # An empty PATCH body is still a valid no-op
+    noop = client.patch(f"/api/v1/milestones/{created['id']}", json={}, headers=headers)
+    assert noop.status_code == 200
+    assert noop.json()["position"] == 2
+
+
+def test_patch_milestone_still_allows_null_for_nullable_fields(client: TestClient) -> None:
+    headers = _auth_headers(client, "ms_nullable@planova.dev")
+    goal = _create_goal(client, headers)
+    created = _create_milestone(client, headers, goal["id"])
+    assert created["description"] is not None
+
+    res = client.patch(
+        f"/api/v1/milestones/{created['id']}",
+        json={"description": None, "start_date": None, "target_date": None},
+        headers=headers,
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["description"] is None
+    assert body["start_date"] is None
+    assert body["target_date"] is None
+    assert body["title"] == created["title"]

@@ -1,6 +1,11 @@
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 
+import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event
+from sqlalchemy.orm import Session
 
 
 def _auth_headers(client: TestClient, email: str) -> dict[str, str]:
@@ -172,3 +177,171 @@ def test_invalid_goal_payload_and_dates_rejected(client: TestClient) -> None:
         headers=headers,
     )
     assert partial_bad.status_code == 422
+
+
+# --- PATCH null-handling (Fix 2) -------------------------------------------------
+
+
+@pytest.mark.parametrize("field", ["title", "category", "priority", "status"])
+def test_patch_goal_rejects_explicit_null_for_non_nullable_fields(client: TestClient, field: str) -> None:
+    headers = _auth_headers(client, f"goal_null_{field}@planova.dev")
+    created = _create_goal(client, headers)
+
+    res = client.patch(f"/api/v1/goals/{created['id']}", json={field: None}, headers=headers)
+
+    assert res.status_code == 422
+    assert field in res.json()["detail"][0]["loc"]
+    # The goal must be left completely untouched
+    after = client.get(f"/api/v1/goals/{created['id']}", headers=headers).json()
+    assert after[field] == created[field]
+
+
+def test_patch_goal_rejects_null_atomically_when_mixed_with_valid_fields(client: TestClient) -> None:
+    headers = _auth_headers(client, "goal_null_mixed@planova.dev")
+    created = _create_goal(client, headers)
+
+    res = client.patch(
+        f"/api/v1/goals/{created['id']}",
+        json={"title": "Should Not Apply", "status": None},
+        headers=headers,
+    )
+
+    assert res.status_code == 422
+    after = client.get(f"/api/v1/goals/{created['id']}", headers=headers).json()
+    assert after["title"] == created["title"]
+    assert after["status"] == created["status"]
+
+
+def test_patch_goal_omitted_fields_are_preserved(client: TestClient) -> None:
+    headers = _auth_headers(client, "goal_omitted@planova.dev")
+    created = _create_goal(client, headers)
+
+    res = client.patch(f"/api/v1/goals/{created['id']}", json={"title": "Only Title Changed"}, headers=headers)
+    assert res.status_code == 200
+    body = res.json()
+    assert body["title"] == "Only Title Changed"
+    for field in ("description", "category", "priority", "status", "start_date", "target_deadline"):
+        assert body[field] == created[field]
+
+    # An empty PATCH body is still a valid no-op
+    noop = client.patch(f"/api/v1/goals/{created['id']}", json={}, headers=headers)
+    assert noop.status_code == 200
+    assert noop.json()["title"] == "Only Title Changed"
+
+
+def test_patch_goal_still_allows_null_for_nullable_fields(client: TestClient) -> None:
+    headers = _auth_headers(client, "goal_nullable@planova.dev")
+    created = _create_goal(client, headers)
+    assert created["description"] is not None
+
+    res = client.patch(
+        f"/api/v1/goals/{created['id']}",
+        json={"description": None, "start_date": None, "target_deadline": None},
+        headers=headers,
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["description"] is None
+    assert body["start_date"] is None
+    assert body["target_deadline"] is None
+    assert body["title"] == created["title"]
+
+
+# --- GET /goals query efficiency (Fix 4) -----------------------------------------
+
+
+@contextmanager
+def _capture_sql(db_session: Session) -> Iterator[list[str]]:
+    """Record every SQL statement sent to the test engine while the block runs."""
+    engine = db_session.get_bind()
+    statements: list[str] = []
+
+    def _on_execute(_conn: object, _cursor: object, statement: str, *_args: object) -> None:
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", _on_execute)
+    try:
+        yield statements
+    finally:
+        event.remove(engine, "before_cursor_execute", _on_execute)
+
+
+def _create_goal_with_milestones(
+    client: TestClient,
+    headers: dict[str, str],
+    title: str,
+    milestone_statuses: list[str],
+) -> dict:
+    goal = _create_goal(client, headers, title=title)
+    for position, milestone_status in enumerate(milestone_statuses):
+        res = client.post(
+            f"/api/v1/goals/{goal['id']}/milestones",
+            json={"title": f"{title} / M{position}", "position": position, "status": milestone_status},
+            headers=headers,
+        )
+        assert res.status_code == 201
+    return goal
+
+
+def test_list_goals_query_count_does_not_grow_with_number_of_goals(
+    client: TestClient, db_session: Session
+) -> None:
+    headers = _auth_headers(client, "goal_query_count@planova.dev")
+    statuses = ["completed", "not_started", "cancelled"]
+
+    def list_goals_and_capture_sql() -> tuple[int, list[str]]:
+        # Drop cached ORM state so this request starts cold, like a real one.
+        # Without this, goals created earlier in the test would already have their
+        # milestones loaded and any N+1 would be hidden.
+        db_session.expire_all()
+        with _capture_sql(db_session) as statements:
+            res = client.get("/api/v1/goals", headers=headers)
+        assert res.status_code == 200
+        return res.json()["total"], list(statements)
+
+    for i in range(2):
+        _create_goal_with_milestones(client, headers, f"Small set {i}", statuses)
+    total_small, sql_small = list_goals_and_capture_sql()
+
+    for i in range(10):
+        _create_goal_with_milestones(client, headers, f"Extra {i}", statuses)
+    total_large, sql_large = list_goals_and_capture_sql()
+
+    assert (total_small, total_large) == (2, 12)
+    # Milestones are fetched with ONE query regardless of how many goals are listed
+    assert len([s for s in sql_large if "FROM milestones" in s]) == 1
+    # ...so the overall statement count is identical for 2 goals and for 12 goals
+    assert len(sql_large) == len(sql_small)
+
+
+def test_list_goals_progress_is_correct_for_multiple_goals_and_milestones(client: TestClient) -> None:
+    headers = _auth_headers(client, "goal_progress_list@planova.dev")
+    scenarios = {
+        "No Milestones": ([], 0),
+        "One Third": (["completed", "not_started", "in_progress"], 33),
+        "Done And Cancelled": (["completed", "cancelled"], 100),  # cancelled excluded from the denominator
+        "Only Cancelled": (["cancelled", "cancelled"], 0),
+        # 1/8 = 12.5%: Python's round() is half-to-even, so the existing calculation yields 12
+        "Half Even Rounding": (["completed"] + ["not_started"] * 7, 12),
+    }
+    for title, (milestone_statuses, _expected) in scenarios.items():
+        _create_goal_with_milestones(client, headers, title, milestone_statuses)
+
+    res = client.get("/api/v1/goals", headers=headers)
+
+    assert res.status_code == 200
+    body = res.json()
+    assert set(body.keys()) == {"items", "total"}
+    assert body["total"] == len(scenarios)
+    progress_by_title = {item["title"]: item["progress_percentage"] for item in body["items"]}
+    assert progress_by_title == {title: expected for title, (_statuses, expected) in scenarios.items()}
+    # Response contract is unchanged
+    assert set(body["items"][0].keys()) == {
+        "id", "user_id", "title", "description", "category", "priority", "status",
+        "start_date", "target_deadline", "progress_percentage", "created_at", "updated_at",
+    }
+
+    # Filters still compose correctly with the progress calculation
+    filtered = client.get("/api/v1/goals", params={"search": "One Third"}, headers=headers).json()
+    assert [(g["title"], g["progress_percentage"]) for g in filtered["items"]] == [("One Third", 33)]

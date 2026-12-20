@@ -1,14 +1,26 @@
+from typing import Any
+
 from fastapi import FastAPI, Request, status
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 
 
 class PlanovaException(Exception):
     """Base application exception for predictable error responses."""
 
-    def __init__(self, message: str, status_code: int = status.HTTP_400_BAD_REQUEST, code: str = "bad_request"):
+    def __init__(
+        self,
+        message: str,
+        status_code: int = status.HTTP_400_BAD_REQUEST,
+        code: str = "bad_request",
+        details: dict[str, Any] | None = None,
+    ):
         self.message = message
         self.status_code = status_code
         self.code = code
+        # Optional machine-readable context (e.g. the tasks blocking a completion). It is only
+        # serialized when present, so existing error responses keep their exact shape.
+        self.details = details
         super().__init__(message)
 
 
@@ -37,7 +49,7 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(PlanovaException)
     async def planova_exception_handler(_request: Request, exc: PlanovaException) -> JSONResponse:
-        return JSONResponse(
-            status_code=exc.status_code,
-            content={"detail": exc.message, "code": exc.code},
-        )
+        content: dict[str, Any] = {"detail": exc.message, "code": exc.code}
+        if exc.details is not None:
+            content["details"] = jsonable_encoder(exc.details)
+        return JSONResponse(status_code=exc.status_code, content=content)
