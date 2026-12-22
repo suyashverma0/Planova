@@ -1,11 +1,23 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, Clock, Globe, Mail, Plus, Target } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  BarChart3,
+  CheckCircle2,
+  Clock,
+  Globe,
+  Mail,
+  Plus,
+  Target,
+  Wand2,
+} from "lucide-react";
 
 import { AppShell } from "@/components/layout/AppShell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Spinner } from "@/components/ui/Spinner";
 import { useAuth } from "@/features/auth/AuthContext";
 import { GoalPriorityBadge, GoalStatusBadge } from "@/features/goals/GoalBadges";
+import { useAnalyticsOverviewQuery } from "@/hooks/useAnalytics";
 import { useGoalsQuery } from "@/hooks/useGoals";
 
 function formatDailyCapacity(minutes: number): string {
@@ -18,6 +30,7 @@ function formatDailyCapacity(minutes: number): string {
 export function DashboardPage() {
   const { user } = useAuth();
   const { data: goalsData, isLoading: goalsLoading } = useGoalsQuery();
+  const { data: overview } = useAnalyticsOverviewQuery();
 
   if (!user) {
     return null;
@@ -37,13 +50,22 @@ export function DashboardPage() {
               Your Planova workspace is authenticated and connected to your profile.
             </p>
           </div>
-          <Link
-            to="/goals/new"
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            New goal
-          </Link>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              to="/ai-planner"
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-700 shadow-sm hover:bg-indigo-100"
+            >
+              <Wand2 className="h-4 w-4" aria-hidden="true" />
+              Plan with AI
+            </Link>
+            <Link
+              to="/goals/new"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              New goal
+            </Link>
+          </div>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-3">
@@ -85,6 +107,61 @@ export function DashboardPage() {
             </CardContent>
           </Card>
         </div>
+
+        {overview && (
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Card>
+              <CardContent className="flex items-center gap-3 p-5">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                  <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <p className="text-xs font-medium text-slate-500">Task Completion</p>
+                  <p className="text-sm font-semibold text-slate-900">
+                    {overview.tasks.completion_percentage.toFixed(1)}% ({overview.tasks.completed}/
+                    {overview.tasks.active})
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="flex items-center gap-3 p-5">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                  <BarChart3 className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <p className="text-xs font-medium text-slate-500">Schedule Adherence</p>
+                  <p className="text-sm font-semibold text-slate-900">
+                    {overview.schedule_adherence_percentage.toFixed(1)}%
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="flex items-center justify-between gap-3 p-5">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+                    <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-medium text-slate-500">Overdue Tasks</p>
+                    <p className="text-sm font-semibold text-slate-900">
+                      {overview.tasks.overdue}
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  to="/analytics"
+                  className="text-xs font-medium text-indigo-600 hover:text-indigo-500"
+                >
+                  Analytics
+                </Link>
+              </CardContent>
+            </Card>
+          </div>
+        )}
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">

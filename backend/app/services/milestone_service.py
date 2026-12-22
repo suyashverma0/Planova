@@ -80,6 +80,8 @@ def create_milestone(
     user_id: uuid.UUID,
     goal_id: uuid.UUID,
     payload: MilestoneCreateRequest,
+    *,
+    commit: bool = True,
 ) -> Milestone:
     """Create a milestone under a goal owned by the authenticated user."""
     goal = goal_service.get_goal(db, user_id, goal_id)
@@ -100,6 +102,7 @@ def create_milestone(
         start_date=payload.start_date,
         target_date=payload.target_date,
         completed_at=completed_at,
+        commit=commit,
     )
 
 

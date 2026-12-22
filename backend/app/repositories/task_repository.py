@@ -49,19 +49,25 @@ class TaskRepository:
         max_position = self.db.scalar(select(func.max(Task.position)).where(Task.goal_id == goal_id, bucket))
         return 0 if max_position is None else int(max_position) + 1
 
-    def create(self, **fields: Any) -> Task:
+    def create(self, *, commit: bool = True, **fields: Any) -> Task:
         task = Task(**fields)
         self.db.add(task)
-        self.db.commit()
-        self.db.refresh(task)
+        if commit:
+            self.db.commit()
+            self.db.refresh(task)
+        else:
+            self.db.flush()
         return task
 
-    def update(self, task: Task, updates: dict[str, Any]) -> Task:
+    def update(self, task: Task, updates: dict[str, Any], *, commit: bool = True) -> Task:
         for field, value in updates.items():
             setattr(task, field, value)
         self.db.add(task)
-        self.db.commit()
-        self.db.refresh(task)
+        if commit:
+            self.db.commit()
+            self.db.refresh(task)
+        else:
+            self.db.flush()
         return task
 
     def delete(self, task: Task) -> None:

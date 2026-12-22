@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import JSON, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, String, Text, Uuid
+from sqlalchemy import JSON, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -14,6 +14,7 @@ class Goal(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "goals"
     __table_args__ = (
         Index("ix_goals_user_status", "user_id", "status"),
+        UniqueConstraint("user_id", "approval_idempotency_key", name="uq_goal_user_idempotency_key"),
         CheckConstraint(
             "start_date IS NULL OR target_deadline IS NULL OR start_date <= target_deadline",
             name="ck_goal_date_order",
@@ -32,6 +33,7 @@ class Goal(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     priority: Mapped[str] = mapped_column(String(16), default="medium", nullable=False)
     status: Mapped[str] = mapped_column(String(32), default="not_started", nullable=False)
     parsed_metadata: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    approval_idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
 
     user = relationship("User", back_populates="goals")
     milestones = relationship(

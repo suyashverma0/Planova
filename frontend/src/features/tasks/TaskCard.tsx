@@ -1,4 +1,4 @@
-import { Calendar, Clock, Flag, GitBranch, Pencil, Trash2 } from "lucide-react";
+import { Calendar, ClipboardCheck, Clock, Flag, GitBranch, Pencil, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
 import { GoalStatusBadge } from "@/features/goals/GoalBadges";
@@ -10,6 +10,7 @@ interface TaskCardProps {
   milestoneTitle: string | null;
   isUpdatingStatus: boolean;
   onStatusChange: (taskId: string, status: TaskStatus) => void;
+  onLogProgress?: (task: Task) => void;
   onManageDependencies: (task: Task) => void;
   onEdit: (task: Task) => void;
   onDelete: (task: Task) => void;
@@ -20,6 +21,7 @@ export function TaskCard({
   milestoneTitle,
   isUpdatingStatus,
   onStatusChange,
+  onLogProgress,
   onManageDependencies,
   onEdit,
   onDelete,
@@ -81,6 +83,18 @@ export function TaskCard({
           <option value="completed">Completed</option>
           <option value="cancelled">Cancelled</option>
         </select>
+
+        {onLogProgress && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={`Log progress for ${task.title}`}
+            onClick={() => onLogProgress(task)}
+          >
+            <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+        )}
 
         <Button
           type="button"

@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     LLM_PROVIDER: str = "mock"
     LLM_API_KEY: str = ""
     LLM_MODEL: str = ""
+    OLLAMA_BASE_URL: str = "http://127.0.0.1:11434"
+    OLLAMA_TIMEOUT_SECONDS: float = 120.0
 
     model_config = SettingsConfigDict(
         env_file="../.env",

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "@/App";
 import { tokenStorage } from "@/services/api";
+import { analyticsService } from "@/services/analyticsService";
 import { authService } from "@/services/authService";
 import { goalService } from "@/services/goalService";
 import type { User } from "@/types/auth";
@@ -23,6 +24,13 @@ vi.mock("@/services/goalService", () => ({
     getGoalById: vi.fn(),
     updateGoal: vi.fn(),
     deleteGoal: vi.fn(),
+  },
+}));
+
+vi.mock("@/services/analyticsService", () => ({
+  analyticsService: {
+    getOverview: vi.fn(),
+    getProductivity: vi.fn(),
   },
 }));
 
@@ -46,6 +54,25 @@ describe("Phase 5 Authentication & Foundation", () => {
     window.localStorage.clear();
     vi.clearAllMocks();
     vi.mocked(goalService.getGoals).mockResolvedValue({ items: [], total: 0 });
+    vi.mocked(analyticsService.getOverview).mockResolvedValue({
+      goals: { total: 0, not_started: 0, in_progress: 0, completed: 0, cancelled: 0 },
+      milestones: { total: 0, active: 0, completed: 0, cancelled: 0, completion_percentage: 0 },
+      tasks: {
+        total: 0,
+        active: 0,
+        completed: 0,
+        in_progress: 0,
+        not_started: 0,
+        cancelled: 0,
+        overdue: 0,
+        completion_percentage: 0,
+      },
+      overdue_tasks: [],
+      today_sessions: [],
+      schedule_adherence_percentage: 0,
+      total_actual_minutes: 0,
+      recent_progress_count: 0,
+    });
   });
 
   it("validates login form fields before calling API", async () => {

@@ -45,7 +45,12 @@ def _authorize_predecessor(
 
 
 def add_dependency(
-    db: Session, user_id: uuid.UUID, task_id: uuid.UUID, predecessor_task_id: uuid.UUID
+    db: Session,
+    user_id: uuid.UUID,
+    task_id: uuid.UUID,
+    predecessor_task_id: uuid.UUID,
+    *,
+    commit: bool = True,
 ) -> TaskResponse:
     """Make ``task_id`` (the successor) depend on ``predecessor_task_id``.
 
@@ -97,7 +102,7 @@ def add_dependency(
             )
 
         try:
-            dependencies.add(predecessor.id, successor.id)  # commits, releasing the goal lock
+            dependencies.add(predecessor.id, successor.id, commit=commit)
         except IntegrityError as error:  # unreachable under the lock; kept as a last line of defence
             db.rollback()
             raise _conflict("This dependency already exists", code="dependency_exists") from error

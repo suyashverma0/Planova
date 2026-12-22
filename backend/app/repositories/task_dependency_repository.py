@@ -56,11 +56,14 @@ class TaskDependencyRepository:
         )
         return [TaskRef(row.id, row.title, row.status) for row in self.db.execute(stmt)]
 
-    def add(self, predecessor_id: uuid.UUID, successor_id: uuid.UUID) -> TaskDependency:
+    def add(self, predecessor_id: uuid.UUID, successor_id: uuid.UUID, *, commit: bool = True) -> TaskDependency:
         edge = TaskDependency(predecessor_task_id=predecessor_id, successor_task_id=successor_id)
         self.db.add(edge)
-        self.db.commit()
-        self.db.refresh(edge)
+        if commit:
+            self.db.commit()
+            self.db.refresh(edge)
+        else:
+            self.db.flush()
         return edge
 
     def remove(self, edge: TaskDependency) -> None:

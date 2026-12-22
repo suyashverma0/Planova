@@ -112,7 +112,7 @@ def _snapshot_legacy_tasks(engine) -> list[tuple]:
 def test_upgrade_creates_phase8_schema_without_drift(migrator, postgres_engine) -> None:
     command.upgrade(migrator, "head")
 
-    assert _current_revision(postgres_engine) == "0002_phase8_tasks"
+    assert _current_revision(postgres_engine) == "0004_goal_idempotency_key"
     columns = _task_columns(postgres_engine)
     assert {"position", "start_date", "due_date", "completed_at"} <= columns
     assert "deadline" not in columns
@@ -277,7 +277,7 @@ def test_upgrade_aborts_and_changes_nothing_when_existing_rows_violate_the_new_c
         connection.execute(text("UPDATE tasks SET status = 'not_started' WHERE status IN ('pending', 'garbage')"))
         connection.execute(text("UPDATE tasks SET priority = 5 WHERE priority = 99"))
         connection.execute(text("UPDATE tasks SET estimated_minutes = 5 WHERE estimated_minutes = -5"))
-    command.upgrade(migrator, "head")
+    command.upgrade(migrator, "0002_phase8_tasks")
     assert _current_revision(postgres_engine) == "0002_phase8_tasks"
     assert _task_check_names(postgres_engine) >= CHECK_NAMES
 

@@ -10,8 +10,13 @@ from alembic.script import ScriptDirectory
 def test_history_is_linear_with_a_single_head(alembic_config) -> None:
     script = ScriptDirectory.from_config(alembic_config)
 
-    assert script.get_heads() == ["0002_phase8_tasks"]
-    assert [revision.revision for revision in script.walk_revisions()] == ["0002_phase8_tasks", "0001_baseline"]
+    assert script.get_heads() == ["0004_goal_idempotency_key"]
+    assert [revision.revision for revision in script.walk_revisions()] == [
+        "0004_goal_idempotency_key",
+        "0003_phase9_availability_checks",
+        "0002_phase8_tasks",
+        "0001_baseline",
+    ]
     assert script.get_revision("0001_baseline").down_revision is None
 
 

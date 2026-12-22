@@ -9,9 +9,21 @@ from app.repositories.goal_repository import GoalRepository
 from app.schemas.goal import GoalCreateRequest, GoalStatus, GoalUpdateRequest
 
 
-def create_goal(db: Session, user_id: uuid.UUID, payload: GoalCreateRequest) -> Goal:
+def create_goal(
+    db: Session,
+    user_id: uuid.UUID,
+    payload: GoalCreateRequest,
+    *,
+    approval_idempotency_key: str | None = None,
+    commit: bool = True,
+) -> Goal:
     """Create a new goal owned by the authenticated user."""
-    return GoalRepository(db).create(user_id=user_id, data=payload)
+    return GoalRepository(db).create(
+        user_id=user_id,
+        data=payload,
+        approval_idempotency_key=approval_idempotency_key,
+        commit=commit,
+    )
 
 
 def list_goals(

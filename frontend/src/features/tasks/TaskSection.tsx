@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Spinner } from "@/components/ui/Spinner";
 import { TaskCard } from "@/features/tasks/TaskCard";
+import { ProgressLogModal } from "@/features/progress/ProgressLogModal";
 import {
   CreateTaskDialog,
   DeleteTaskDialog,
@@ -35,8 +36,10 @@ export function TaskSection({ goal }: TaskSectionProps) {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [deletingTask, setDeletingTask] = useState<Task | null>(null);
+  const [loggingTask, setLoggingTask] = useState<Task | null>(null);
   const [dependencyTaskId, setDependencyTaskId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
   const { data: milestonesData } = useMilestonesQuery(goal.id);
   const milestones = milestonesData?.items ?? [];
@@ -126,6 +129,7 @@ export function TaskSection({ goal }: TaskSectionProps) {
 
       <CardContent className="space-y-4">
         {actionError && <Alert variant="error" message={actionError} />}
+        {actionSuccess && <Alert variant="success" message={actionSuccess} />}
 
         {isLoading ? (
           <div className="py-8">
@@ -215,6 +219,11 @@ export function TaskSection({ goal }: TaskSectionProps) {
                     }
                     isUpdatingStatus={updateMutation.isPending}
                     onStatusChange={handleStatusChange}
+                    onLogProgress={(t) => {
+                      setActionError(null);
+                      setActionSuccess(null);
+                      setLoggingTask(t);
+                    }}
                     onManageDependencies={(t) => {
                       addDepMutation.reset();
                       removeDepMutation.reset();
@@ -265,6 +274,22 @@ export function TaskSection({ goal }: TaskSectionProps) {
         onConfirm={handleDelete}
         onClose={() => setDeletingTask(null)}
       />
+
+      {loggingTask && (
+        <ProgressLogModal
+          key={loggingTask.id}
+          isOpen={Boolean(loggingTask)}
+          taskId={loggingTask.id}
+          taskTitle={loggingTask.title}
+          defaultMinutes={loggingTask.estimated_minutes}
+          onSuccess={(record) => {
+            setActionSuccess(
+              `Progress recorded (${record.event_type}, ${record.actual_minutes}m).`,
+            );
+          }}
+          onClose={() => setLoggingTask(null)}
+        />
+      )}
 
       <TaskDependencyDialog
         task={activeDependencyTask}

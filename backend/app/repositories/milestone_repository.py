@@ -31,6 +31,7 @@ class MilestoneRepository:
         start_date: date | None,
         target_date: date | None,
         completed_at: datetime | None,
+        commit: bool = True,
     ) -> Milestone:
         milestone = Milestone(
             goal_id=goal_id,
@@ -43,8 +44,11 @@ class MilestoneRepository:
             completed_at=completed_at,
         )
         self.db.add(milestone)
-        self.db.commit()
-        self.db.refresh(milestone)
+        if commit:
+            self.db.commit()
+            self.db.refresh(milestone)
+        else:
+            self.db.flush()
         return milestone
 
     def list_by_goal(self, goal_id: uuid.UUID) -> list[Milestone]:

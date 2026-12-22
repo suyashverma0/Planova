@@ -7,6 +7,7 @@ import { tokenStorage } from "@/services/api";
 import { authService } from "@/services/authService";
 import { goalService } from "@/services/goalService";
 import { milestoneService } from "@/services/milestoneService";
+import { progressService } from "@/services/progressService";
 import { taskService } from "@/services/taskService";
 import type { User } from "@/types/auth";
 import type { Goal } from "@/types/goal";
@@ -28,6 +29,13 @@ vi.mock("@/services/goalService", () => ({
     getGoalById: vi.fn(),
     updateGoal: vi.fn(),
     deleteGoal: vi.fn(),
+  },
+}));
+
+vi.mock("@/services/progressService", () => ({
+  progressService: {
+    recordProgress: vi.fn(),
+    listProgress: vi.fn(),
   },
 }));
 
@@ -303,5 +311,108 @@ describe("Phase 8C Frontend Task Management & Dependencies", () => {
     await waitFor(() => {
       expect(taskService.deleteTask).toHaveBeenCalledWith(taskB.id);
     });
+  });
+
+  it("logs completed and partial progress and surfaces 409 blocked errors", async () => {
+    const user = userEvent.setup();
+    vi.mocked(goalService.getGoalById).mockResolvedValue(sampleGoal);
+    vi.mocked(milestoneService.getMilestones).mockResolvedValue({
+      items: [sampleMilestone],
+      total: 1,
+      active_count: 1,
+      completed_count: 0,
+      progress_percentage: 0,
+    });
+    vi.mocked(taskService.getTasksByGoal).mockResolvedValue({
+      items: [taskA, taskB],
+      total: 2,
+      progress: {
+        total_count: 2,
+        active_count: 2,
+        completed_count: 0,
+        progress_percentage: 0,
+      },
+      milestone_progress: [],
+    });
+
+    // 1. Blocked task completion returns 409 error in ProgressLogModal
+    vi.mocked(progressService.recordProgress).mockRejectedValueOnce({
+      isAxiosError: true,
+      response: {
+        status: 409,
+        data: { detail: "Cannot complete task while predecessors are incomplete" },
+      },
+    });
+
+    renderGoalDetails();
+    expect(await screen.findByText("Solve Limits Practice Set")).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText(/log progress for solve limits practice set/i));
+    const blockedDialog = await screen.findByRole("dialog");
+    await user.click(within(blockedDialog).getByRole("button", { name: /record progress/i }));
+
+    expect(await within(blockedDialog).findByRole("alert")).toHaveTextContent(
+      /cannot complete task while predecessors are incomplete/i,
+    );
+    await user.click(within(blockedDialog).getByLabelText(/close progress modal/i));
+
+    // 2. Partial progress on Task A succeeds
+    vi.mocked(progressService.recordProgress).mockResolvedValueOnce({
+      id: "prog-partial-1",
+      user_id: mockUser.id,
+      task_id: taskA.id,
+      schedule_item_id: null,
+      event_type: "partial",
+      actual_minutes: 20,
+      completion_percentage: 50,
+      notes: "Read sections 1 and 2",
+      recorded_at: "2026-12-21T10:00:00Z",
+      task_status: "in_progress",
+    });
+
+    await user.click(screen.getByLabelText(/log progress for read limits chapter/i));
+    const partialDialog = await screen.findByRole("dialog");
+    await user.selectOptions(within(partialDialog).getByLabelText(/progress outcome/i), "partial");
+    const minutesInput = within(partialDialog).getByLabelText(/actual minutes spent/i);
+    await user.clear(minutesInput);
+    await user.type(minutesInput, "20");
+    await user.type(within(partialDialog).getByLabelText(/notes/i), "Read sections 1 and 2");
+    await user.click(within(partialDialog).getByRole("button", { name: /record progress/i }));
+
+    await waitFor(() => {
+      expect(progressService.recordProgress).toHaveBeenCalledWith({
+        task_id: taskA.id,
+        schedule_item_id: undefined,
+        event_type: "partial",
+        actual_minutes: 20,
+        completion_percentage: 50,
+        notes: "Read sections 1 and 2",
+      });
+    });
+    expect(await screen.findByText(/progress recorded \(partial, 20m\)/i)).toBeInTheDocument();
+
+    // 3. Completed progress on Task A succeeds
+    vi.mocked(progressService.recordProgress).mockResolvedValueOnce({
+      id: "prog-complete-1",
+      user_id: mockUser.id,
+      task_id: taskA.id,
+      schedule_item_id: null,
+      event_type: "completed",
+      actual_minutes: 35,
+      completion_percentage: 100,
+      notes: "Finished all exercises",
+      recorded_at: "2026-12-21T11:00:00Z",
+      task_status: "completed",
+    });
+
+    await user.click(screen.getByLabelText(/log progress for read limits chapter/i));
+    const completeDialog = await screen.findByRole("dialog");
+    const completeMinutes = within(completeDialog).getByLabelText(/actual minutes spent/i);
+    await user.clear(completeMinutes);
+    await user.type(completeMinutes, "35");
+    await user.type(within(completeDialog).getByLabelText(/notes/i), "Finished all exercises");
+    await user.click(within(completeDialog).getByRole("button", { name: /record progress/i }));
+
+    expect(await screen.findByText(/progress recorded \(completed, 35m\)/i)).toBeInTheDocument();
   });
 });

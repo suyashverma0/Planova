@@ -11,7 +11,13 @@ class Availability(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     """User-defined available study windows or fixed blocked commitments."""
 
     __tablename__ = "availabilities"
-    __table_args__ = (CheckConstraint("start_time < end_time", name="ck_availability_time_order"),)
+    __table_args__ = (
+        CheckConstraint("start_time < end_time", name="ck_availability_time_order"),
+        CheckConstraint(
+            "day_of_week IS NULL OR (day_of_week >= 0 AND day_of_week <= 6)",
+            name="ck_availability_weekday_range",
+        ),
+    )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False

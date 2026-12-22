@@ -169,7 +169,14 @@ def _resolve_milestone(
 # --- operations -------------------------------------------------------------------------------------
 
 
-def create_task(db: Session, user_id: uuid.UUID, goal_id: uuid.UUID, payload: TaskCreateRequest) -> TaskResponse:
+def create_task(
+    db: Session,
+    user_id: uuid.UUID,
+    goal_id: uuid.UUID,
+    payload: TaskCreateRequest,
+    *,
+    commit: bool = True,
+) -> TaskResponse:
     """Create a task directly under a goal, optionally inside one of the goal's milestones."""
     goal = goal_service.get_goal(db, user_id, goal_id)
     milestone_id = _resolve_milestone(db, user_id, goal.id, payload.milestone_id)
@@ -177,6 +184,7 @@ def create_task(db: Session, user_id: uuid.UUID, goal_id: uuid.UUID, payload: Ta
     repo = TaskRepository(db)
     position = payload.position if payload.position is not None else repo.get_next_position(goal.id, milestone_id)
     task = repo.create(
+        commit=commit,
         goal_id=goal.id,
         milestone_id=milestone_id,
         title=payload.title,
@@ -276,7 +284,12 @@ def _enforce_status_transition(db: Session, task: Task, old_status: str, new_sta
 
 
 def _apply_update(
-    db: Session, user_id: uuid.UUID, task_id: uuid.UUID, updates: dict[str, Any]
+    db: Session,
+    user_id: uuid.UUID,
+    task_id: uuid.UUID,
+    updates: dict[str, Any],
+    *,
+    commit: bool = True,
 ) -> TaskResponse:
     repo = TaskRepository(db)
     task = repo.get_by_id(task_id)
@@ -304,19 +317,26 @@ def _apply_update(
             updates["status"] = new_status
             updates["completed_at"] = datetime.now(UTC) if new_status == TaskStatus.completed.value else None
 
-    updated = repo.update(task, updates)
+    updated = repo.update(task, updates, commit=commit)
     return build_task_response(db, updated)
 
 
-def update_task(db: Session, user_id: uuid.UUID, task_id: uuid.UUID, payload: TaskUpdateRequest) -> TaskResponse:
+def update_task(
+    db: Session,
+    user_id: uuid.UUID,
+    task_id: uuid.UUID,
+    payload: TaskUpdateRequest,
+    *,
+    commit: bool = True,
+) -> TaskResponse:
     """Update a task. Status changes read the dependency graph, so they run under the goal lock."""
     goal_id = authorize_task(db, user_id, task_id)
     updates = payload.model_dump(exclude_unset=True)
 
     if "status" in updates:
         with graph_lock(db, goal_id):
-            return _apply_update(db, user_id, task_id, updates)
-    return _apply_update(db, user_id, task_id, updates)
+            return _apply_update(db, user_id, task_id, updates, commit=commit)
+    return _apply_update(db, user_id, task_id, updates, commit=commit)
 
 
 def delete_task(db: Session, user_id: uuid.UUID, task_id: uuid.UUID) -> None:

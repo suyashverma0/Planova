@@ -14,7 +14,14 @@ class GoalRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
 
-    def create(self, user_id: uuid.UUID, data: GoalCreateRequest) -> Goal:
+    def create(
+        self,
+        user_id: uuid.UUID,
+        data: GoalCreateRequest,
+        *,
+        approval_idempotency_key: str | None = None,
+        commit: bool = True,
+    ) -> Goal:
         goal = Goal(
             user_id=user_id,
             title=data.title,
@@ -24,10 +31,14 @@ class GoalRepository:
             status=data.status.value,
             start_date=data.start_date,
             target_deadline=data.target_deadline,
+            approval_idempotency_key=approval_idempotency_key,
         )
         self.db.add(goal)
-        self.db.commit()
-        self.db.refresh(goal)
+        if commit:
+            self.db.commit()
+            self.db.refresh(goal)
+        else:
+            self.db.flush()
         return goal
 
     def list_by_user(
@@ -56,6 +67,14 @@ class GoalRepository:
 
     def get_by_id(self, goal_id: uuid.UUID) -> Goal | None:
         return self.db.scalar(select(Goal).where(Goal.id == goal_id))
+
+    def get_by_idempotency_key(self, user_id: uuid.UUID, key: str) -> Goal | None:
+        return self.db.scalar(
+            select(Goal).where(
+                Goal.user_id == user_id,
+                Goal.approval_idempotency_key == key,
+            )
+        )
 
     def update(self, goal: Goal, updates: dict[str, Any]) -> Goal:
         for field, value in updates.items():

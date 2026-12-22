@@ -1,6 +1,6 @@
 import { ReactNode, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
-import { LayoutDashboard, LogOut, Menu, Sparkles, Target, X } from "lucide-react";
+import { BarChart3, CalendarDays, LayoutDashboard, LogOut, Menu, Sparkles, Target, Wand2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/features/auth/AuthContext";
@@ -59,6 +59,48 @@ export function AppShell({ children }: AppShellProps) {
           >
             <Target className="h-4 w-4" aria-hidden="true" />
             Goals
+          </NavLink>
+          <NavLink
+            to="/schedule"
+            onClick={() => setMobileMenuOpen(false)}
+            className={({ isActive }) =>
+              `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                isActive
+                  ? "bg-indigo-50 text-indigo-700"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              }`
+            }
+          >
+            <CalendarDays className="h-4 w-4" aria-hidden="true" />
+            Schedule
+          </NavLink>
+          <NavLink
+            to="/analytics"
+            onClick={() => setMobileMenuOpen(false)}
+            className={({ isActive }) =>
+              `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                isActive
+                  ? "bg-indigo-50 text-indigo-700"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              }`
+            }
+          >
+            <BarChart3 className="h-4 w-4" aria-hidden="true" />
+            Analytics
+          </NavLink>
+          <NavLink
+            to="/ai-planner"
+            onClick={() => setMobileMenuOpen(false)}
+            className={({ isActive }) =>
+              `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                isActive
+                  ? "bg-indigo-50 text-indigo-700"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              }`
+            }
+          >
+            <Wand2 className="h-4 w-4" aria-hidden="true" />
+            AI Planner
           </NavLink>
         </nav>
       </div>
